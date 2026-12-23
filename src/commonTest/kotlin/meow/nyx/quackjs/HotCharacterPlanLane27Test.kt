@@ -125,7 +125,8 @@ class HotCharacterPlanLane27Test {
             assertNotNull(code(callbackBody).hotCharacterPlan)
             // Callback entry depths 244..249 straddle the plan boundary and interpreter limit.
             for (padding in 7..12) {
-                fun evaluate(fast: Boolean): Result<JsValue> = runCatching {
+                // DotKt 67: a lambda, because a local function in a `for` over a range does not build.
+                val evaluate = { fast: Boolean -> runCatching {
                     val expr = """(function(){
                         var e=['a','b','c'],r=3,keys=['push','indexOf','length'],mask=7;
                         var callback=function(v,i,a){${if (fast) callbackBody else ";$callbackBody"}};
@@ -133,7 +134,7 @@ class HotCharacterPlanLane27Test {
                         return ${"! ".repeat(padding)}recurse(26)
                     })()"""
                     Runtime(source).expression(Parser(Lexer(expr).tokens()).completeExpression())
-                }
+                } }
                 val expected = evaluate(false)
                 val actual = evaluate(true)
                 if (expected.isSuccess) assertEquals(expected.getOrThrow(), actual.getOrThrow())

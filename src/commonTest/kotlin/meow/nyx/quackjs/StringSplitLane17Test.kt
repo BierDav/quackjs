@@ -83,7 +83,8 @@ class StringSplitLane17Test {
 
     @Test fun characterSplitPreservesAllocationAndStepChargesEvenForSharedStrings() {
         for ((input, allocationCost) in listOf("" to 3, "a" to 4, "ab" to 9, "\u0100\ud800" to 9, "aaaaaaaa" to 27)) {
-            fun preallocate(runtime: Runtime, cost: Int) {
+            // DotKt 67: a lambda, because a local function in a `for` over a list does not build.
+            val preallocate = { runtime: Runtime, cost: Int ->
                 var remaining = cost
                 while (remaining > 65_537) { runtime.allocate(65_536); remaining -= 65_537 }
                 if (remaining > 0) runtime.allocate(remaining - 1)
