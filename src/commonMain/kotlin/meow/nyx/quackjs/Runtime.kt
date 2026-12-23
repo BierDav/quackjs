@@ -575,8 +575,9 @@ internal class Runtime(val source: SourceIndex, private val parsed: Map<String, 
     val objectValueOf = Native(functionName = "valueOf") { _, self, _ ->
         if (self is JsArray || self is JsObject) self else unsupported("Primitive object boxing is unsupported")
     }
-    val arrayMethods = listOf("reverse", "join", "toString", "valueOf", "push", "unshift", "pop", "shift", "slice", "splice", "forEach", "indexOf").associateWith { (arrayMethod(it) as Native).named(it) }
-    val stringMethods = listOf("split", "slice", "substring", "substr", "charCodeAt", "charAt", "indexOf", "lastIndexOf", "startsWith", "endsWith", "includes", "replace", "toString", "valueOf").associateWith { (stringMethod(it) as Native).named(it) }
+    // DotKt 22b: lazy, because an inlined lambda in a companion's initializer cannot use the companion.
+    val arrayMethods by lazy { listOf("reverse", "join", "toString", "valueOf", "push", "unshift", "pop", "shift", "slice", "splice", "forEach", "indexOf").associateWith { (arrayMethod(it) as Native).named(it) } }
+    val stringMethods by lazy { listOf("split", "slice", "substring", "substr", "charCodeAt", "charAt", "indexOf", "lastIndexOf", "startsWith", "endsWith", "includes", "replace", "toString", "valueOf").associateWith { (stringMethod(it) as Native).named(it) } }
     private val latin1Characters = Array(256) { JsString(it.toChar().toString()) }
     private fun arrayMethod(name: String): JsValue {
         return when (name) {
@@ -899,7 +900,7 @@ internal fun integer(n: Double): Int { return when { n.isNaN() -> 0; n >= Int.MA
 internal fun relative(value: Double, length: Int): Int { val n = integer(value); return if (n < 0) (length.toLong() + n).coerceAtLeast(0).toInt() else n.coerceAtMost(length) }
 internal fun index(key: String): Int? { if (key.isEmpty() || key.length > 10 || key.length > 1 && key[0] == '0' || key.any { it !in '0'..'9' }) return null; return key.toIntOrNull()?.takeIf { it >= 0 } }
 internal fun text(value: JsValue): String = when (value) {
-    is JsString -> value.value; JsNull -> "null"; Undefined -> "undefined"; is JsBoolean -> value.value.toString()
+    is JsString -> value.value; JsNull -> "null"; Undefined -> "undefined"; is JsBoolean -> if (value.value) "true" else "false" /* DotKt 11: toString() gives "True" */
     is JsNumber -> value.value.let { n -> when { n.isNaN() -> "NaN"; n == Double.POSITIVE_INFINITY -> "Infinity"; n == Double.NEGATIVE_INFINITY -> "-Infinity"; n == 0.0 -> "0"; abs(n) <= 9007199254740991.0 && n == floor(n) -> n.toLong().toString(); else -> unsupported("Non-integer number string coercion is unsupported") } }
     is RegexValue -> unsupported("Regex string coercion requires bounded validation")
     is JsFunction -> value.code.sourceText() ?: unsupported("Function source text is unavailable")

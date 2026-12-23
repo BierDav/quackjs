@@ -86,7 +86,8 @@ private class ReplacementOutput(private val runtime: Runtime) {
                 '&' -> { append(input, match.start, match.end); i += 2 }
                 '`' -> { append(input, 0, match.start); i += 2 }
                 '\'' -> { append(input, match.end, input.length); i += 2 }
-                in '0'..'9' -> {
+                // DotKt 68: `null in '0'..'9'` throws.
+                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> {
                     val first = next!! - '0'
                     val second = template.getOrNull(i + 2)?.takeIf { it in '0'..'9' }
                     val two = if (second == null) 0 else first * 10 + (second - '0')
